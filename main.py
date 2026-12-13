@@ -1,66 +1,65 @@
-"""Fetch one OptiSigns Help Center article as clean Markdown."""
+"""One-shot Help Center scrape or Gemini index sync."""
 import argparse
 import json
+import os
+import re
 import sys
+from dataclasses import asdict
 from pathlib import Path
-from urllib.error import URLError
-from urllib.request import Request, urlopen
+from uuid import uuid4
 
-from bs4 import BeautifulSoup
-from markdownify import markdownify
-
-BASE = "https://support.optisigns.com"
-ARTICLE_ID = 360051014713
-SLUG = "how-to-use-youtube-with-optisigns"
-SOURCE = f"{BASE}/hc/en-us/articles/{ARTICLE_ID}-How-to-Use-YouTube-with-OptiSigns"
+from markdown_cleaner import render_article
+from sync import RunReport, sync_articles
+from sync_state import SyncState
+from zendesk_source import ZendeskSource
 
 
-def fetch(url):
-    request = Request(url, headers={"User-Agent": "PapertrailLab/0.1 (Help Center evaluation)"})
-    with urlopen(request, timeout=20) as response:
-        return response.read()
-
-
-def fetch_article():
-    endpoint = f"{BASE}/api/v2/help_center/en-us/articles/{ARTICLE_ID}.json"
-    try:
-        record = json.loads(fetch(endpoint))["article"]
-        if record.get("id") == ARTICLE_ID and record.get("body") and record.get("title"):
-            return record["title"], record["body"], record.get("html_url") or SOURCE, "zendesk_api"
-    except (URLError, ValueError, KeyError):
-        pass
-    page = BeautifulSoup(fetch(SOURCE), "html.parser")
-    article = page.select_one(".article-body, [itemprop=articleBody]")
-    title = page.select_one("main h1, article h1, h1")
-    if title is None or article is None:
-        raise ValueError("Cannot identify title and article body")
-    return title.get_text(" ", strip=True), str(article), SOURCE, "help_center_html"
-
-
-def clean_html(body):
-    article = BeautifulSoup(body, "html.parser")
-    for node in article.select("script, style, nav, .advertisement, [role=navigation]"):
-        node.decompose()
-    return markdownify(str(article), heading_style="ATX", bullets="-").strip()
+def log_error(run_id, stage, error):
+    status = getattr(error, "code", None)
+    status = status if isinstance(status, int) else None
+    print(json.dumps({"run_id": run_id, "stage": stage,
+                      "error_type": type(error).__name__, "status": status}), file=sys.stderr)
 
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
+    mode = cli.add_mutually_exclusive_group()
+    mode.add_argument("--scrape-only", action="store_true", help="Default; does not call Gemini")
+    mode.add_argument("--sync", action="store_true", help="Update a configured Gemini File Search store")
+    cli.add_argument("--limit", type=int, default=1)
     cli.add_argument("--output-dir", type=Path, default=Path("data/articles"))
+    cli.add_argument("--state-db", type=Path, default=Path("data/sync.sqlite3"))
     args = cli.parse_args()
-    title, body, source, method = fetch_article()
-    markdown = clean_html(body)
-    if len(markdown) < 100:
-        raise ValueError("Article response unexpectedly short; no file written")
-    args.output_dir.mkdir(parents=True, exist_ok=True)
-    destination = args.output_dir / f"{SLUG}.md"
-    destination.write_text(f"# {title}\n\nArticle URL: {source}\n\n{markdown}\n", encoding="utf-8")
-    print(f"Fetched 1 article via {method}: {destination}")
+    if args.limit < 1:
+        cli.error("--limit must be at least 1")
+
+    state = None
+    index = None
+    try:
+        if args.sync:
+            key = os.getenv("GEMINI_API_KEY")
+            store_name = os.getenv("GEMINI_FILE_SEARCH_STORE", "")
+            if not key or not re.fullmatch(r"fileSearchStores/[A-Za-z0-9_-]+", store_name):
+                print("Set GEMINI_API_KEY and GEMINI_FILE_SEARCH_STORE=fileSearchStores/…", file=sys.stderr)
+                report = RunReport(str(uuid4()), failed=1)
+                print(json.dumps(asdict(report)))
+                return 1
+            from google import genai
+            from gemini_store import GeminiStore
+
+            index = GeminiStore(genai.Client(api_key=key), store_name)
+            state = SyncState(args.state_db, store_name)
+        report = sync_articles(ZendeskSource(), render_article, index, state,
+                               args.output_dir, args.limit, log_error)
+    except Exception as error:
+        report = RunReport(str(uuid4()), failed=1)
+        log_error(report.run_id, "startup", error)
+    finally:
+        if state is not None:
+            state.close()
+    print(json.dumps(asdict(report)))
+    return 1 if report.failed else 0
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except (URLError, OSError, ValueError) as exc:
-        print(f"Scrape failed: {exc}", file=sys.stderr)
-        raise SystemExit(1)
+    raise SystemExit(main())

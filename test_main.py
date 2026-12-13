@@ -1,6 +1,6 @@
 import unittest
 
-from main import clean_html
+from markdown_cleaner import clean_html
 
 
 class MarkdownTest(unittest.TestCase):

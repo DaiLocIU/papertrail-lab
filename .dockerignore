@@ -1,0 +1,11 @@
+# Send only the job and its dependencies. Exclude credentials and local state.
+*
+!Dockerfile
+!.dockerignore
+!requirements.txt
+!main.py
+!sync.py
+!sync_state.py
+!markdown_cleaner.py
+!zendesk_source.py
+!gemini_store.py

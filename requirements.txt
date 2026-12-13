@@ -1,2 +1,4 @@
 beautifulsoup4>=4.12,<5
 markdownify>=0.14,<2
+
+google-genai==3.9.0; python_version >= "3.11"
