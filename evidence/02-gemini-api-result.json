@@ -1,0 +1,11 @@
+{
+  "model": "gemini-4-hydrogen",
+  "question": "How do I add a YouTube video?",
+  "answer": "To add and display a YouTube video in OptiSigns, follow these steps:\n\n* Go to **Files/Assets** in the OptiSigns portal, click **Apps**, and search for and select the **YouTube** app.\n* Paste a link to a public or unlisted YouTube video or Short into the **URL** field, and adjust the **Name** field if needed (it auto-fills with the video's title).\n* Optionally adjust **Display options** (such as **Caption** and **Mute**) or **Playback Options** (such as **Start At** and **End At** times).\n* Click **Save** to create the YouTube asset in your **Files/Assets**.\n* To display it, go to **Screens** → **Edit** on your desired screen, set **Content Type** to **Asset**, select your YouTube asset, and click **Save** (or add it to a Playlist, Schedule, or Split Screen).\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/360051014713-How-to-Use-YouTube-with-OptiSigns",
+  "article_url": "https://support.optisigns.com/hc/en-us/articles/360051014713-How-to-Use-YouTube-with-OptiSigns",
+  "file_citation": "how-to-use-youtube-with-optisigns-096463b33e53.md",
+  "document_state": "STATE_ACTIVE",
+  "article_url_from": "indexed_markdown",
+  "active_documents": 30,
+  "verified_at": "2026-12-13T13:30:15+07:00"
+}

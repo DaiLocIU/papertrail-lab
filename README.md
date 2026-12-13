@@ -24,13 +24,20 @@ Set `GEMINI_API_KEY` and `GEMINI_FILE_SEARCH_STORE=fileSearchStores/<id>` for an
 # Local: verify the first document, then increase the limit to 30.
 .venv/bin/python main.py --sync --limit 1
 
-# Or Docker: default is --sync --limit 30.
+# Docker and Railway: run one sync with the default 30-article limit.
 docker build -t papertrail-lab .
 docker run --rm --env-file .env -v papertrail-data:/app/data papertrail-lab
 ```
 
-SQLite tracks each store, article ID and locale in `data/sync.sqlite3`. Unchanged Markdown skips upload. For updates, confirm the new document, commit its SHA-256 and ID, then retire the old document. Schedule the container externally with persistent storage and no overlapping runs.
+The scheduled job intentionally checks up to 30 public English-language articles per run for the take-home scope. This is a job setting, not a Zendesk or Gemini limit. For a different sample size, pass `--limit N` explicitly while reusing the same store and checkpoint.
 
-**Logs:** Each run reports `run_id`, `added`, `updated`, `skipped` and `failed` as JSON on stdout; check stderr for errors. In sync mode, `added + updated` counts newly indexed or reindexed files, not chunks. The [File Search Store API](https://aistudio.google.com/api-reference/file-search/file-search-stores) exposes document counts by state, not the number of embedded chunks, so we do not report a chunk count.
+## Daily job and evidence
 
-**Evidence:** 30 local Markdown files; 30 skipped on repeat. Docker scrape and live Gemini indexing verified for one article. The full store sync, daily cloud log link and submission screenshot are pending.
+Railway starts the Docker command at **00:00 UTC daily**. Its volume at `/app/data` persists SQLite across runs. The checkpoint keys each article by store, ID and locale; identical Markdown hashes skip upload. A replacement is indexed before the previous version is retired.
+
+Every run emits JSON with `run_id`, `added`, `updated`, `skipped` and `failed`. `added + updated` counts files indexed in that run; [the File Search Store API](https://aistudio.google.com/api-reference/file-search/file-search-stores) does not expose the total embedded chunk count.
+
+- **Interactive test (AI Studio):** [Screenshot](evidence/01-ai-studio-sanity-check.png) shows the required YouTube question, correct answer and original Article URL. This session uses the Markdown file attached to the prompt; it does not query the Railway store.
+- **Local API test (Postman):** [Direct request and raw response](evidence/02-gemini-api-postman-direct.png). Postman on the developer machine sent the same question as `input` to the Gemini Interactions endpoint. Google returned HTTP 200, an Article URL and File Search annotations for the indexed YouTube document. The API used the Railway store with 30 active documents. The API key is not shown. The [separate verifier JSON](evidence/02-gemini-api-result.json) also records the checked citation and canonical URL.
+- **Local verification (Postman → `/verify-youtube`):** [Screenshot](evidence/03-local-verify-youtube-postman.png). This temporary localhost route ran the project’s YouTube verifier. The response shows HTTP 200, the checked file citation, and the original article URL read from the verified Markdown. This is the verifier’s output, not Gemini’s raw response or a deployed endpoint. To rerun the verification without the temporary route, use `.venv/bin/python verify_youtube.py` after running `main.py --sync --limit 1` against the same store with the same local data and SQLite checkpoint.
+- **Railway:** [Last-run log excerpt](evidence/04-railway-last-run.txt). Two manual runs: 30 added, then 30 skipped, no failures. The first scheduled run has not yet been verified.
