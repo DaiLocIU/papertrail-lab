@@ -13,6 +13,27 @@ class RunReport:
     failed: int = 0
 
 
+def article_path(output_dir, article):
+    """Use the URL slug, retaining a stable ID suffix if another file owns it."""
+    preferred = output_dir / article.filename
+    fallback = preferred.with_name(f"{preferred.stem}-{article.article_id}-{article.locale}.md")
+
+    def owns(path):
+        if not path.is_file() or path.is_symlink():
+            return False
+        with path.open(encoding="utf-8") as file:
+            return any(line.rstrip("\n") == f"Article URL: {article.url}"
+                       for _, line in zip(range(8), file))
+
+    if owns(fallback):
+        return fallback
+    if not preferred.exists() or owns(preferred):
+        return preferred
+    if not fallback.exists():
+        return fallback
+    raise FileExistsError("No safe article filename; both paths belong to other files")
+
+
 def sync_articles(source, render, index, state, output_dir, limit, log_error):
     """Materialize Markdown and, if an index is configured, sync only changed files."""
     report = RunReport(str(uuid4()))
@@ -23,7 +44,7 @@ def sync_articles(source, render, index, state, output_dir, limit, log_error):
             processed += 1
             try:
                 markdown = render(article).encode("utf-8")
-                target = output_dir / article.filename
+                target = article_path(output_dir, article)
                 existed = target.is_file()
                 changed_on_disk = not existed or target.read_bytes() != markdown
                 if changed_on_disk:

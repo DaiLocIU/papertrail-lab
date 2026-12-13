@@ -1,8 +1,10 @@
 """Read public OptiSigns Help Center articles by ID and by paginated listing."""
 import json
+import re
+import unicodedata
 from dataclasses import dataclass
 from urllib.error import HTTPError
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import unquote, urljoin, urlsplit
 from urllib.request import Request, urlopen
 
 from bs4 import BeautifulSoup
@@ -31,7 +33,12 @@ class Article:
     def filename(self):
         if self.key == (SAMPLE_ID, LOCALE):
             return SLUG + ".md"
-        return f"{self.article_id}-{self.locale}.md"
+        route = unquote(urlsplit(self.url).path).rstrip("/").rsplit("/", 1)[-1]
+        prefix = f"{self.article_id}-"
+        label = route[len(prefix):] if route.startswith(prefix) else self.title
+        label = unicodedata.normalize("NFKD", label).encode("ascii", "ignore").decode()
+        slug = re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-")[:140].rstrip("-")
+        return f"{slug or self.article_id}.md"
 
 
 def fetch(url):

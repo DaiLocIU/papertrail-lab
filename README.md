@@ -14,7 +14,7 @@ python3 -m venv .venv
 .venv/bin/python main.py --scrape-only --limit 30
 ```
 
-Inspect `data/articles/how-to-use-youtube-with-optisigns.md`. Each article keeps its heading, `Article URL:`, links and code. One file per article lets us replace just that article; [Gemini handles chunking](https://ai.google.dev/gemini-api/docs/file-search#chunking-configuration) rather than splitting files at arbitrary character offsets.
+Inspect `data/articles/how-to-use-youtube-with-optisigns.md`. Each article keeps its heading, `Article URL:`, links and code. One file per article lets us replace only the changed document. We preserve Markdown headings and let [Gemini File Search](https://ai.google.dev/gemini-api/docs/file-search#chunking-configuration) split and embed each document with its default settings; the app does not pre-split files or set chunk size or overlap.
 
 ## Index changes
 
@@ -31,4 +31,6 @@ docker run --rm --env-file .env -v papertrail-data:/app/data papertrail-lab
 
 SQLite tracks each store, article ID and locale in `data/sync.sqlite3`. Unchanged Markdown skips upload. For updates, confirm the new document, commit its SHA-256 and ID, then retire the old document. Schedule the container externally with persistent storage and no overlapping runs.
 
-**Evidence:** 30 local Markdown files; 30 skipped on repeat. Docker scrape verified for one article. Live indexed file/chunk counts, daily cloud log link and a cited answer screenshot for “How do I add a YouTube video?” are pending. Each run reports `run_id`, `added`, `updated`, `skipped` and `failed` as JSON on stdout; check stderr for errors.
+**Logs:** Each run reports `run_id`, `added`, `updated`, `skipped` and `failed` as JSON on stdout; check stderr for errors. In sync mode, `added + updated` counts newly indexed or reindexed files, not chunks. The [File Search Store API](https://aistudio.google.com/api-reference/file-search/file-search-stores) exposes document counts by state, not the number of embedded chunks, so we do not report a chunk count.
+
+**Evidence:** 30 local Markdown files; 30 skipped on repeat. Docker scrape and live Gemini indexing verified for one article. The full store sync, daily cloud log link and submission screenshot are pending.
