@@ -1,14 +1,25 @@
 Papertrail Lab — Railway job evidence
-Source: Railway Deploy Logs. This file transcribes the verified summary rows, not the complete raw log.
-Both runs were triggered manually via Railway Cron Runs > Run now.
+Source: Railway Cron Runs and Deploy Logs. This file transcribes the
+verified execution status and summary rows, not the complete raw logs.
 Configured daily schedule: 00:00 UTC (07:00 Asia/Ho_Chi_Minh).
+
+Latest verified scheduled execution
+Scheduled for: 2026-12-14 00:00 UTC / 07:00 UTC+07:00
+Trigger: automatic cron
+Status: Completed (28 seconds in Railway)
+Summary logged at: 2026-12-14 00:00:15 UTC / 07:00:15 UTC+07:00
+run_id: c72ee346-2397-41f1-98f6-ada44d55054a
+added: 0  updated: 0  skipped: 30  failed: 0
+
+Prior manual executions (Railway Cron Runs > Run now)
 
 2026-12-13 13:00:57 UTC+07:00 — initial index
 run_id: 2bc09321-7912-489d-81fe-2991037d5fe8
 added: 30  updated: 0  skipped: 0  failed: 0
 
-2026-12-13 13:01:47 UTC+07:00 — last successful run, same persisted volume
+2026-12-13 13:01:47 UTC+07:00 — repeat run, same persisted volume
 run_id: f01bc48d-791a-482d-9c40-7882aaa74aa0
 added: 0  updated: 0  skipped: 30  failed: 0
 
-Independent File Search check: 30 distinct active documents.
+Independent File Search check from the manual-run verification:
+30 distinct active documents.
